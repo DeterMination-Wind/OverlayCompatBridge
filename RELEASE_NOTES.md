@@ -1,5 +1,21 @@
 # OverlayCompatBridge Release Notes
 
+## v0.0.0 (dev, uncommitted)
+
+### 中文
+
+- 版本已回退为 `0.0.0`：build.gradle 与 mod.json 中的版本改动均未提交（当前位于分支 `worktree/overlaycompat-neon-fix` 的工作区）。
+- 新增 MindustryX 运行时自动检测与禁用逻辑：在模组构造、update、调度初始化、解析 Overlay 元数据等各阶段检测是否为 MindustryX 运行时，检测方式包括系统属性（`mdtx.loader`、`MDTX-loaded`）、按名称查找 MindustryX 模组（`mindustryx`/`mdtx`）以及查找特征类（`mindustryX.VarsX`、`mindustryX.loader.Main`）。
+- 检测到 MindustryX 时进入 `DISABLED_MINDUSTRYX` 状态并停止工作，将悬浮窗交由 MindustryX 原生 OverlayUI 管理，避免重复注入。
+- 新增 `jarLocalDev` Gradle 任务构建本地开发测试 jar；mod 名称改为 `overlay-compat-bridge-dev` 以防与正式发布版冲突。
+
+### English
+
+- Version rolled back to `0.0.0`: the version changes in build.gradle and mod.json are uncommitted (working tree on branch `worktree/overlaycompat-neon-fix`).
+- Added MindustryX runtime auto-detection and disable logic: at construction, update, scheduled init and overlay metadata resolution, the mod detects a MindustryX runtime via system properties (`mdtx.loader`, `MDTX-loaded`), mod name lookup (`mindustryx`/`mdtx`), and marker classes (`mindustryX.VarsX`, `mindustryX.loader.Main`).
+- When MindustryX is detected the bridge enters the `DISABLED_MINDUSTRYX` state and stops, letting the native MindustryX OverlayUI own the overlay to avoid double injection.
+- Added the `jarLocalDev` Gradle task for local dev test jars; mod name changed to `overlay-compat-bridge-dev` to avoid conflicts with the release build.
+
 ## v1.0.0
 
 ### 中文

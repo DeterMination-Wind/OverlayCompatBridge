@@ -11,13 +11,17 @@ import mindustry.game.EventType.ClientLoadEvent;
 import mindustry.game.EventType.Trigger;
 import mindustry.input.Binding;
 import mindustry.mod.Mod;
+import mindustry.mod.Mods;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.util.LinkedHashSet;
 
 public class OverlayCompatBridgeMod extends Mod {
     private static final String OVERLAY_UI_CLASS = "mindustryX.features.ui.OverlayUI";
+    private static final String[] MINDUSTRYX_MOD_NAMES = {"mindustryx", "mdtx"};
+    private static final String[] MINDUSTRYX_MARKER_CLASSES = {"mindustryX.VarsX", "mindustryX.loader.Main"};
     private static boolean installed;
 
     private enum OverlayState {
@@ -26,7 +30,8 @@ public class OverlayCompatBridgeMod extends Mod {
         BINDING,
         READY,
         RETRYABLE_FAILURE,
-        UNAVAILABLE_CLASS
+        UNAVAILABLE_CLASS,
+        DISABLED_MINDUSTRYX
     }
 
     private KeyBind overlayBind;
@@ -46,6 +51,10 @@ public class OverlayCompatBridgeMod extends Mod {
         if (installed) return;
         installed = true;
         Log.info("[OverlayCompatBridge] mod constructed. headless=" + Vars.headless);
+        if (isMindustryXRuntime()) {
+            disableForMindustryX("mod constructed");
+            return;
+        }
         logStateTransition(OverlayState.UNRESOLVED, "mod constructed");
         Events.on(ClientLoadEvent.class, event -> {
             Log.info("[OverlayCompatBridge] ClientLoadEvent. " + runtimeState());
@@ -57,12 +66,17 @@ public class OverlayCompatBridgeMod extends Mod {
     }
 
     private void ensureKeybind() {
+        if (isMindustryXRuntime()) return;
         if (overlayBind != null) return;
         overlayBind = KeyBind.add("overlayUI", KeyCode.z, "mindustryX");
         Log.info("[OverlayCompatBridge] keybind registered: overlayUI default=Z category=mindustryX");
     }
 
     private void update() {
+        if (isMindustryXRuntime()) {
+            disableForMindustryX("update");
+            return;
+        }
         if (Vars.headless || Core.scene == null) return;
         ensureKeybind();
         if (!isOverlayAttached()) {
@@ -98,11 +112,19 @@ public class OverlayCompatBridgeMod extends Mod {
     }
 
     private void scheduleInit(String source) {
+        if (isMindustryXRuntime()) {
+            disableForMindustryX(source);
+            return;
+        }
         ensureKeybind();
         Time.runTask(1f, () -> initializeOverlay(source));
     }
 
     private void initializeOverlay(String source) {
+        if (isMindustryXRuntime()) {
+            disableForMindustryX(source);
+            return;
+        }
         if (Vars.headless) return;
         if (!shouldRetryNow()) return;
         if (!resolveOverlayMetadata()) return;
@@ -143,6 +165,10 @@ public class OverlayCompatBridgeMod extends Mod {
     }
 
     private boolean resolveOverlayMetadata() {
+        if (isMindustryXRuntime()) {
+            disableForMindustryX("resolveOverlayMetadata");
+            return false;
+        }
         if (overlayClass != null) return true;
         try {
             ClassLoader loader = OverlayCompatBridgeMod.class.getClassLoader();
@@ -182,7 +208,7 @@ public class OverlayCompatBridgeMod extends Mod {
     }
 
     private boolean shouldRetryNow() {
-        if (overlayState == OverlayState.UNAVAILABLE_CLASS) return false;
+        if (overlayState == OverlayState.UNAVAILABLE_CLASS || overlayState == OverlayState.DISABLED_MINDUSTRYX) return false;
         if (overlayState == OverlayState.UNRESOLVED || overlayState == OverlayState.DEFERRED) return true;
         return System.currentTimeMillis() >= nextRetryAt;
     }
@@ -196,6 +222,11 @@ public class OverlayCompatBridgeMod extends Mod {
     private void setState(OverlayState next, String reason) {
         overlayState = next;
         logStateTransition(next, reason);
+    }
+
+    private void disableForMindustryX(String source) {
+        overlayInstance = null;
+        setState(OverlayState.DISABLED_MINDUSTRYX, source + " detected MindustryX runtime; native OverlayUI owns the overlay.");
     }
 
     private void logStateTransition(OverlayState next, String reason) {
@@ -228,6 +259,58 @@ public class OverlayCompatBridgeMod extends Mod {
             return ((InvocationTargetException)failure).getCause();
         }
         return failure;
+    }
+
+    private static boolean isMindustryXRuntime() {
+        if ("1".equals(System.getProperty("mdtx.loader"))) return true;
+        if (System.getProperty("MDTX-loaded") != null) return true;
+        if (locateMindustryX() != null) return true;
+
+        for (String marker : MINDUSTRYX_MARKER_CLASSES) {
+            for (ClassLoader loader : mindustryXRuntimeClassLoaders()) {
+                if (classExists(marker, loader)) return true;
+            }
+        }
+        return false;
+    }
+
+    private static Mods.LoadedMod locateMindustryX() {
+        if (Vars.mods == null) return null;
+        try {
+            for (String name : MINDUSTRYX_MOD_NAMES) {
+                Mods.LoadedMod mod = Vars.mods.locateMod(name);
+                if (mod != null) return mod;
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+
+    private static LinkedHashSet<ClassLoader> mindustryXRuntimeClassLoaders() {
+        LinkedHashSet<ClassLoader> loaders = new LinkedHashSet<>();
+        addLoader(loaders, Thread.currentThread().getContextClassLoader());
+
+        Mods.LoadedMod mindustryX = locateMindustryX();
+        if (mindustryX != null) addLoader(loaders, mindustryX.loader);
+
+        if (Vars.mods != null) addLoader(loaders, Vars.mods.getClass().getClassLoader());
+        addLoader(loaders, Vars.class.getClassLoader());
+        addLoader(loaders, OverlayCompatBridgeMod.class.getClassLoader());
+        addLoader(loaders, ClassLoader.getSystemClassLoader());
+        return loaders;
+    }
+
+    private static void addLoader(LinkedHashSet<ClassLoader> loaders, ClassLoader loader) {
+        if (loader != null) loaders.add(loader);
+    }
+
+    private static boolean classExists(String name, ClassLoader loader) {
+        try {
+            Class.forName(name, false, loader);
+            return true;
+        } catch (ClassNotFoundException | LinkageError ignored) {
+            return false;
+        }
     }
 
     private static String runtimeState() {
