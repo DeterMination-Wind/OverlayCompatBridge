@@ -37,9 +37,13 @@
 
 ### 你会看到什么
 
-- 屏幕左侧中部有一个固定齿轮按钮。
+- 屏幕左侧中部有一个固定齿轮按钮（可通过设置 `gameUI.overlayButton=false` 隐藏）。
 - 打开后，可以看到一个统一的窗口管理界面。
 - 支持该接口的模组，会把自己的面板注册到这里。
+
+### 快捷键说明
+
+- 按 `Z` 切换 OverlayUI 管理器；`Z` 仅在 OverlayUI 就绪（READY）时生效，初始化失败时按 `Z` 无反应。
 
 ### 注意
 
@@ -79,9 +83,13 @@ Its job is straightforward:
 
 ### What You Will See
 
-- A fixed gear button at the left-middle side of the screen.
+- A fixed gear button at the left-middle side of the screen (can be hidden by setting `gameUI.overlayButton=false`).
 - A shared overlay window manager when opened.
 - Any mod that supports the interface can register its own panel there.
+
+### Hotkey Notes
+
+- Press `Z` to toggle the OverlayUI manager; `Z` only works when the overlay is READY. Pressing `Z` does nothing when initialization failed.
 
 ### Notes
 

@@ -23,6 +23,7 @@ Recommended target behavior:
 - Window registration
 - Enabled and pinned window state
 - Dragging, resizing, and saved window layout
+- Gear button visibility (setting `gameUI.overlayButton=false` hides the left gear button)
 
 ## Recommended Flow
 
@@ -42,7 +43,7 @@ Recommended target behavior:
 If your mod integrates with this bridge, tell users clearly in your README or release page:
 
 - Regular clients can use overlay windows with `OverlayCompatBridge`.
-- The default entry is the gear button at the left-middle side of the screen, or the `Z` hotkey.
+- The default entry is the gear button at the left-middle side of the screen, or the `Z` hotkey (`Z` only works when the overlay is READY; pressing `Z` does nothing when initialization failed. The gear button can be hidden by setting `gameUI.overlayButton=false`).
 - Without the bridge, the mod will either use a normal dialog or disable only the overlay-specific feature.
 
 ## Compatibility Scope
